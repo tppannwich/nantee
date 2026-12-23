@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>นานที (NanTee) — แอพเตือนเรื่องนานๆ ทำที</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FAF9F6',
+            ink: '#1C1917',
+          },
+          boxShadow: {
+            soft: '0 2px 12px rgba(28, 25, 23, 0.05)',
+            card: '0 1px 3px rgba(28, 25, 23, 0.04), 0 8px 24px rgba(28, 25, 23, 0.03)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FAF9F6;
+      color: #1C1917;
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeUp 0.25s ease-out forwards;
+    }
+    .modal-backdrop {
+      background-color: rgba(28, 25, 23, 0.45);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-10">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-stone-900 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none">นานที <span class="text-stone-400 font-medium text-xs sm:text-sm">NanTee</span></h1>
+          <p class="text-[11px] text-stone-500 mt-0.5 leading-none">เรื่องนานๆ ทำที ไม่มีลืม</p>
+        </div>
+      </div>
+
+      <!-- Desktop Nav -->
+      <nav class="hidden md:flex items-center bg-stone-200/60 p-1 rounded-xl gap-1" aria-label="เมนูหลัก">
+        <button data-tab="home" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+          <i data-lucide="clock" class="w-4 h-4"></i> สถานะวันนี้
+        </button>
+        <button data-tab="assets" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i> หมวดหมู่
+        </button>
+        <button data-tab="insights" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5">
+          <i data-lucide="pie-chart" class="w-4 h-4"></i> สรุปค่าใช้จ่าย
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button id="openPresetBtn" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 transition-colors">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+          เทมเพลต
+        </button>
+        <button id="openAddBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-stone-900 text-white hover:bg-stone-800 active:scale-[0.98] transition-all shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>เพิ่มรายการ</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
+
+    <!-- VIEW: HOME -->
+    <section id="view-home" class="space-y-5 animate-fade-up">
+      <!-- KPI Summary Strip -->
+      <div id="kpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+
+      <!-- Urgent Alert Banner (shown if overdue > 0) -->
+      <div id="urgentBanner" class="hidden rounded-2xl bg-rose-50 border border-rose-200/80 p-3.5 sm:p-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-rose-900" id="urgentBannerTitle">มีรายการเลยกำหนด</p>
+            <p class="text-xs text-rose-700 truncate" id="urgentBannerSub">กด "ทำเสร็จแล้ว" เพื่อรีเซ็ตเวลาใหม่</p>
+          </div>
+        </div>
+        <button id="filterOverdueBtn" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors">
+          ดูเฉพาะที่ด่วน
+        </button>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 sm:pb-0" id="categoryFilterBar"></div>
+        <div class="relative w-full sm:w-60 shrink-0">
+          <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="searchInput" type="text" placeholder="ค้นหารายการ, ช่าง, อะไหล่..."
+            class="w-full pl-9 pr-8 py-2 rounded-xl bg-white border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10 focus:border-stone-400 transition-all" />
+          <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Status Sort Pills -->
+      <div class="flex items-center justify-between gap-2 text-xs text-stone-500">
+        <div class="flex items-center gap-2">
+          <span class="font-medium text-stone-700">สถานะ:</span>
+          <button data-status="all" class="status-pill px-2.5 py-1 rounded-full border transition-colors">ทั้งหมด</button>
+          <button data-status="overdue" class="status-pill px-2.5 py-1 rounded-full border transition-colors">เลยกำหนด</button>
+          <button data-status="soon" class="status-pill px-2.5 py-1 rounded-full border transition-colors">ใกล้ถึงรอบ</button>
+          <button data-status="ok" class="status-pill px-2.5 py-1 rounded-full border transition-colors">ปกติ</button>
+        </div>
+        <span id="itemCountLabel" class="hidden sm:inline font-medium"></span>
+      </div>
+
+      <!-- Items List -->
+      <div id="itemsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4"></div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden py-14 text-center bg-white rounded-2xl border border-dashed border-stone-300">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mb-3">
+          <i data-lucide="inbox" class="w-6 h-6"></i>
+        </div>
+        <p class="text-sm font-semibold text-stone-700">ไม่พบรายการที่ค้นหา</p>
+        <p class="text-xs text-stone-500 mt-1">ลองเปลี่ยนตัวกรอง หรือกดเพิ่มรายการใหม่</p>
+        <button id="resetFiltersBtn" class="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-stone-900 text-white hover:bg-stone-800">
+          ล้างตัวกรองทั้งหมด
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW: ASSETS / CATEGORIES -->
+    <section id="view-assets" class="hidden space-y-6 animate-fade-up">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-card">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900">คลังรายการตามหมวดหมู่</h2>
+          <p class="text-xs sm:text-sm text-stone-500 mt-0.5">จัดระเบียบของใช้ในบ้าน รถ สุขภาพ และสัตว์เลี้ยง หรือเพิ่มจากเทมเพลตมาตรฐาน</p>
+        </div>
+        <button id="openPresetBtn2" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors shrink-0">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          เลือกจากเทมเพลตพร้อมใช้
+        </button>
+      </div>
+
+      <div id="assetsByCategory" class="space-y-6"></div>
+    </section>
+
+    <!-- VIEW: INSIGHTS -->
+    <section id="view-insights" class="hidden space-y-5 animate-fade-up">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-stone-200/80 shadow-card">
+          <p class="text-xs font-medium text-stone-500">งบประมาณดูแล (60 วันข้างหน้า)</p>
+          <p id="upcomingBudgetValue" class="text-2xl font-bold text-stone-900 mt-1.5">฿0</p>
+          <p id="upcomingBudgetCount" class="text-xs text-stone-500 mt-1">0 รายการที่กำลังจะถึงรอบ</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-stone-200/80 shadow-card">
+          <p class="text-xs font-medium text-stone-500">ค่าใช้จ่ายที่บันทึกในปีนี้</p>
+          <p id="totalYearSpendValue" class="text-2xl font-bold text-stone-900 mt-1.5">฿0</p>
+          <p id="totalYearLogCount" class="text-xs text-stone-500 mt-1">0 ครั้งที่ทำเสร็จ</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-stone-200/80 shadow-card">
+          <p class="text-xs font-medium text-stone-500">สุขภาพการดูแลโดยรวม</p>
+          <p id="overallHealthScore" class="text-2xl font-bold text-emerald-600 mt-1.5">0%</p>
+          <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden mt-2.5">
+            <div id="overallHealthBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Spending Chart -->
+        <div class="bg-white rounded-2xl p-5 border border-stone-200/80 shadow-card">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-bold text-stone-900">สัดส่วนค่าใช้จ่ายแยกตามหมวดหมู่</h3>
+            <span class="text-xs text-stone-400">จากประวัติการทำจริง</span>
+          </div>
+          <div class="relative h-64">
+            <canvas id="spendChart"></canvas>
+          </div>
+          <p id="chartEmptyMsg" class="hidden text-center text-xs text-stone-400 mt-2">ยังไม่มีประวัติค่าใช้จ่าย กด "ทำเสร็จแล้ว" เพื่อเริ่มบันทึก</p>
+        </div>
+
+        <!-- Upcoming Forecast List -->
+        <div class="bg-white rounded-2xl p-5 border border-stone-200/80 shadow-card flex flex-col">
+          <h3 class="text-sm font-bold text-stone-900 mb-3.5">รายการที่ใกล้ถึงกำหนด (เรียงตามวันที่)</h3>
+          <div id="upcomingList" class="space-y-2.5 flex-1 overflow-y-auto max-h-64 pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Recent Activity Log -->
+      <div class="bg-white rounded-2xl p-5 border border-stone-200/80 shadow-card">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold text-stone-900">ประวัติการดูแลล่าสุด</h3>
+          <button id="resetDemoDataBtn" class="text-xs text-stone-400 hover:text-rose-600 transition-colors underline underline-offset-2">
+            รีเซ็ตข้อมูลตัวอย่าง
+          </button>
+        </div>
+        <div id="recentLogsList" class="divide-y divide-stone-100"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200 px-2 pb-safe">
+    <div class="grid grid-cols-3 h-16">
+      <button data-tab="home" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium">
+        <i data-lucide="clock" class="w-5 h-5"></i>
+        <span>วันนี้</span>
+      </button>
+      <button data-tab="assets" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium">
+        <i data-lucide="layout-grid" class="w-5 h-5"></i>
+        <span>หมวดหมู่</span>
+      </button>
+      <button data-tab="insights" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium">
+        <i data-lucide="pie-chart" class="w-5 h-5"></i>
+        <span>สรุปยอด</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL: Mark as Done (Quick One-Tap Reset) -->
+  <div id="doneModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden animate-fade-up">
+      <div class="px-5 pt-5 pb-3 flex items-start justify-between border-b border-stone-100">
+        <div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 mb-1">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> รีเซ็ตรอบใหม่
+          </span>
+          <h3 id="doneModalTitle" class="text-base font-bold text-stone-900">บันทึกว่าทำเสร็จแล้ว</h3>
+        </div>
+        <button data-close="doneModal" class="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="doneForm" class="p-5 space-y-4">
+        <input type="hidden" id="doneItemId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">วันที่ทำจริง</label>
+            <input id="doneDate" type="date" required class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">ค่าใช้จ่าย (บาท)</label>
+            <input id="doneCost" type="number" min="0" step="1" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-stone-600 mb-1">ร้าน / ช่าง / สถานที่ (ไม่บังคับ)</label>
+          <input id="doneVendor" type="text" placeholder="เช่น ช่างเอกแอร์บ้าน, ศูนย์โตโยต้า" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-stone-600 mb-1">โน้ตเพิ่มเติม (เช่น รุ่นอะไหล่, เลขไมล์)</label>
+          <input id="doneNote" type="text" placeholder="เช่น เปลี่ยนไส้กรองคาร์บอน, เลขไมล์ 48,500 กม." class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+        </div>
+        <div class="pt-1 flex gap-2.5">
+          <button type="button" data-close="doneModal" class="flex-1 py-2.5 rounded-xl text-sm font-medium bg-stone-100 text-stone-700 hover:bg-stone-200">ยกเลิก</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm">บันทึก & รีเซ็ตเวลา</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Item -->
+  <div id="itemFormModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col animate-fade-up">
+      <div class="px-5 pt-5 pb-3 flex items-center justify-between border-b border-stone-100 shrink-0">
+        <h3 id="itemFormTitle" class="text-base font-bold text-stone-900">เพิ่มรายการใหม่</h3>
+        <button data-close="itemFormModal" class="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="itemForm" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="editItemId" />
+        <div class="flex gap-3">
+          <div class="w-20 shrink-0">
+            <label class="block text-xs font-medium text-stone-600 mb-1">ไอคอน</label>
+            <select id="formEmoji" class="w-full px-2 py-2 rounded-xl border border-stone-200 text-lg text-center bg-white focus:outline-none focus:ring-2 focus:ring-stone-900/10">
+              <option value="❄️">❄️</option>
+              <option value="💧">💧</option>
+              <option value="🚗">🚗</option>
+              <option value="🪥">🪥</option>
+              <option value="🦷">🦷</option>
+              <option value="🛏️">🛏️</option>
+              <option value="🧺">🧺</option>
+              <option value="🐾">🐾</option>
+              <option value="📄">📄</option>
+              <option value="🛠️">🛠️</option>
+              <option value="💉">💉</option>
+              <option value="🔋">🔋</option>
+              <option value="🏠">🏠</option>
+              <option value="💳">💳</option>
+            </select>
+          </div>
+          <div class="flex-1">
+            <label class="block text-xs font-medium text-stone-600 mb-1">ชื่อรายการ *</label>
+            <input id="formName" type="text" required placeholder="เช่น ล้างแอร์ห้องนอน, สลับยางรถยนต์" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">หมวดหมู่</label>
+            <select id="formCategory" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-stone-900/10">
+              <option value="home">บ้านและเครื่องใช้</option>
+              <option value="car">รถและยานพาหนะ</option>
+              <option value="health">สุขภาพและของใช้</option>
+              <option value="pet">สัตว์เลี้ยง</option>
+              <option value="docs">เอกสารและการเงิน</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">ทำทุกๆ (วัน) *</label>
+            <div class="relative">
+              <input id="formInterval" type="number" min="1" max="3650" required value="180" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick interval buttons -->
+        <div class="flex flex-wrap gap-1.5 -mt-2">
+          <button type="button" data-days="30" class="interval-chip px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-medium text-stone-700">1 เดือน</button>
+          <button type="button" data-days="90" class="interval-chip px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-medium text-stone-700">3 เดือน</button>
+          <button type="button" data-days="180" class="interval-chip px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-medium text-stone-700">6 เดือน</button>
+          <button type="button" data-days="365" class="interval-chip px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-[11px] font-medium text-stone-700">1 ปี</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">ทำครั้งล่าสุดเมื่อ *</label>
+            <input id="formLastDone" type="date" required class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">ค่าใช้จ่ายประมาณ (บาท)</label>
+            <input id="formEstCost" type="number" min="0" step="1" placeholder="500" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">ร้าน/ช่างประจำ</label>
+            <input id="formVendor" type="text" placeholder="ชื่อร้านหรือช่าง" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">เบอร์โทร/ติดต่อ</label>
+            <input id="formPhone" type="text" placeholder="08x-xxx-xxxx" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-stone-600 mb-1">รุ่นอะไหล่ / ข้อควรจำ</label>
+          <textarea id="formSpec" rows="2" placeholder="เช่น น้ำมันเครื่อง 5W-30 จำนวน 4 ลิตร, ไส้กรองรหัส PP-10" class="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900/10 resize-none"></textarea>
+        </div>
+
+        <div class="pt-1 flex gap-2.5">
+          <button type="button" data-close="itemFormModal" class="flex-1 py-2.5 rounded-xl text-sm font-medium bg-stone-100 text-stone-700 hover:bg-stone-200">ยกเลิก</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-stone-900 text-white hover:bg-stone-800 shadow-sm">บันทึกรายการ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Item Detail & History -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col animate-fade-up">
+      <div id="detailHeader" class="px-5 pt-5 pb-4 border-b border-stone-100 flex items-start justify-between gap-3 shrink-0"></div>
+      <div id="detailBody" class="p-5 space-y-5 overflow-y-auto flex-1"></div>
+      <div id="detailFooter" class="px-5 py-3.5 bg-stone-50 border-t border-stone-100 flex items-center justify-between gap-2 shrink-0"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Starter Templates -->
+  <div id="presetModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col animate-fade-up">
+      <div class="px-5 pt-5 pb-3 border-b border-stone-100 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-stone-900">เทมเพลตพร้อมใช้ (เลือกเพิ่มได้ทันที)</h3>
+          <p class="text-xs text-stone-500 mt-0.5">ไม่ต้องนั่งคิดรอบเอง ระบบใส่ค่าระยะเวลามาตรฐานให้แล้ว</p>
+        </div>
+        <button data-close="presetModal" class="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="presetList" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300">
+    <div class="bg-stone-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 whitespace-nowrap">
+      <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toastText">บันทึกเรียบร้อย</span>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'nantee_life_maintenance_v1';
+
+    const CATEGORIES = {
+      all:    { label: 'ทั้งหมด', emoji: '✨', color: '#44403C' },
+      home:   { label: 'บ้านและเครื่องใช้', emoji: '🏠', color: '#2563EB' },
+      car:    { label: 'รถและยานพาหนะ', emoji: '🚗', color: '#D97706' },
+      health: { label: 'สุขภาพและของใช้', emoji: '🩺', color: '#059669' },
+      pet:    { label: 'สัตว์เลี้ยง', emoji: '🐾', color: '#9333EA' },
+      docs:   { label: 'เอกสารและการเงิน', emoji: '📄', color: '#4F46E5' },
+    };
+
+    const PRESET_TEMPLATES = [
+      { emoji: '🧺', name: 'ล้างถังเครื่องซักผ้า', category: 'home', intervalDays: 120, estCost: 150, spec: 'ใช้ผงล้างถังซักน้ำอุ่น 1 ซอง' },
+      { emoji: '🛏️', name: 'กลับด้านฟูกที่นอน', category: 'home', intervalDays: 180, estCost: 0, spec: 'สลับหัว-ท้าย และพลิกด้านลดการยุบตัว' },
+      { emoji: '🔋', name: 'เปลี่ยนถ่านเครื่องตรวจควัน', category: 'home', intervalDays: 365, estCost: 120, spec: 'ถ่านอัลคาไลน์ 9V' },
+      { emoji: '🛞', name: 'สลับยางและถ่วงล้อ', category: 'car', intervalDays: 180, estCost: 400, spec: 'ทุก 10,000 กม. หรือ 6 เดือน' },
+      { emoji: '🔧', name: 'เช็กลมยางและน้ำกลั่นแบต', category: 'car', intervalDays: 30, estCost: 0, spec: 'ลมยางหน้า 32 / หลัง 32 psi' },
+      { emoji: '🩸', name: 'บริจาคโลหิต', category: 'health', intervalDays: 90, estCost: 0, spec: 'พักผ่อนให้พออย่างน้อย 6 ชม. ก่อนไป' },
+      { emoji: '🩺', name: 'ตรวจสุขภาพประจำปี', category: 'health', intervalDays: 365, estCost: 2500, spec: 'งดน้ำและอาหาร 8–10 ชม.' },
+      { emoji: '💊', name: 'ถ่ายพยาธิสัตว์เลี้ยง', category: 'pet', intervalDays: 90, estCost: 180, spec: 'ชั่งน้ำหนักก่อนให้ยาตามโดส' },
+      { emoji: '💉', name: 'ฉีดวัคซีนประจำปีสัตว์เลี้ยง', category: 'pet', intervalDays: 365, estCost: 800, spec: 'นำสมุดวัคซีนไปด้วยทุกครั้ง' },
+      { emoji: '🔐', name: 'สำรองข้อมูลมือถือ/คอม', category: 'docs', intervalDays: 90, estCost: 0, spec: 'เช็กพื้นที่คลาวด์และฮาร์ดดิสก์' },
+    ];
+
+    function isoDaysAgo(daysAgo) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - daysAgo);
+      return d.toISOString().split('T')[0];
+    }
+
+    function todayIso() {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      return d.toISOString().split('T')[0];
+    }
+
+    function createDefaultItems() {
+      return [
+        {
+          id: 'item-ac',
+          emoji: '❄️',
+          name: 'ล้างแอร์ห้องนอน',
+          category: 'home',
+          intervalDays: 180,
+          lastDone: isoDaysAgo(186),
+          estCost: 600,
+          vendor: 'ช่างเอก แอร์บ้าน',
+          phone: '081-452-8890',
+          spec: 'คอยล์เย็น + คอยล์ร้อน น้ำยาเช็กแรงดันฟรี',
+          history: [
+            { id: 'h-1', date: isoDaysAgo(186), cost: 600, vendor: 'ช่างเอก แอร์บ้าน', note: 'ล้างสะอาดดีมาก ไม่เลอะผนัง' },
+            { id: 'h-2', date: isoDaysAgo(368), cost: 550, vendor: 'ช่างเอก แอร์บ้าน', note: 'ล้างใหญ่ประจำปี' },
+          ]
+        },
+        {
+          id: 'item-cat',
+          emoji: '🐾',
+          name: 'หยอดเห็บหมัดแมว (เจ้าโมจิ)',
+          category: 'pet',
+          intervalDays: 30,
+          lastDone: isoDaysAgo(27),
+          estCost: 290,
+          vendor: 'รพ.สัตว์ใกล้บ้าน',
+          phone: '02-415-2211',
+          spec: 'น้ำหนัก 4.2 กก. ใช้หลอดสีส้ม (2.5–7.5 กก.)',
+          history: [
+            { id: 'h-3', date: isoDaysAgo(27), cost: 290, vendor: 'รพ.สัตว์ใกล้บ้าน', note: 'ซื้อแบบแพ็ก 3 หลอด' }
+          ]
+        },
+        {
+          id: 'item-water',
+          emoji: '💧',
+          name: 'เปลี่ยนไส้กรองเครื่องกรองน้ำ',
+          category: 'home',
+          intervalDays: 180,
+          lastDone: isoDaysAgo(168),
+          estCost: 450,
+          vendor: 'ร้านน้ำดื่มออนไลน์',
+          phone: '',
+          spec: 'ชุด PP 5 ไมครอน + Carbon Block ขนาด 10 นิ้ว',
+          history: [
+            { id: 'h-4', date: isoDaysAgo(168), cost: 450, vendor: 'ร้านน้ำดื่มออนไลน์', note: 'เปลี่ยนเอง ใช้ประแจขันกระบอก' }
+          ]
+        },
+        {
+          id: 'item-tooth',
+          emoji: '🪥',
+          name: 'เปลี่ยนหัวแปรงสีฟันไฟฟ้า',
+          category: 'health',
+          intervalDays: 90,
+          lastDone: isoDaysAgo(72),
+          estCost: 190,
+          vendor: 'ซูเปอร์มาร์เก็ต',
+          phone: '',
+          spec: 'หัวแปรงขนนุ่ม รุ่น Soft Clean',
+          history: [
+            { id: 'h-5', date: isoDaysAgo(72), cost: 190, vendor: 'ซูเปอร์มาร์เก็ต', note: 'ซื้อแพ็กคู่เหลืออีก 1 หัว' }
+          ]
+        },
+        {
+          id: 'item-oil',
+          emoji: '🚗',
+          name: 'ถ่ายน้ำมันเครื่องรถยนต์',
+          category: 'car',
+          intervalDays: 180,
+          lastDone: isoDaysAgo(152),
+          estCost: 2200,
+          vendor: 'ศูนย์บริการใกล้บ้าน',
+          phone: '02-890-1122',
+          spec: 'สังเคราะห์แท้ 0W-20 (4 ลิตร) + กรองน้ำมันเครื่อง',
+          history: [
+            { id: 'h-6', date: isoDaysAgo(152), cost: 2150, vendor: 'ศูนย์บริการใกล้บ้าน', note: 'เลขไมล์ตอนเปลี่ยน 42,300 กม.' }
+          ]
+        },
+        {
+          id: 'item-dental',
+          emoji: '🦷',
+          name: 'ขูดหินปูนและตรวจฟัน',
+          category: 'health',
+          intervalDays: 180,
+          lastDone: isoDaysAgo(110),
+          estCost: 900,
+          vendor: 'คลินิกทันตกรรมยิ้มสวย',
+          phone: '089-123-4567',
+          spec: 'ใช้สิทธิประกันสังคมเบิกได้ปีละ 900 บาท',
+          history: [
+            { id: 'h-7', date: isoDaysAgo(110), cost: 900, vendor: 'คลินิกทันตกรรมยิ้มสวย', note: 'ไม่มีฟันผุ นัดรอบหน้าอีก 6 เดือน' }
+          ]
+        },
+        {
+          id: 'item-tax',
+          emoji: '📄',
+          name: 'ต่อ พ.ร.บ. และภาษีรถยนต์',
+          category: 'docs',
+          intervalDays: 365,
+          lastDone: isoDaysAgo(275),
+          estCost: 2100,
+          vendor: 'ขนส่งออนไลน์ (DLT)',
+          phone: '',
+          spec: 'ต่อออนไลน์ล่วงหน้าได้ 90 วันก่อนหมดอายุ',
+          history: [
+            { id: 'h-8', date: isoDaysAgo(275), cost: 2050, vendor: 'ขนส่งออนไลน์ (DLT)', note: 'ส่งป้ายภาษีมาทางไปรษณีย์ 5 วัน' }
+          ]
+        },
+        {
+          id: 'item-bed',
+          emoji: '🛏️',
+          name: 'ซักผ้านวมและปลอกหมอนกันไรฝุ่น',
+          category: 'home',
+          intervalDays: 30,
+          lastDone: isoDaysAgo(14),
+          estCost: 100,
+          vendor: 'ร้านสะดวกซักหน้าซอย',
+          phone: '',
+          spec: 'ใช้น้ำอุ่น 40°C ป้องกันไรฝุ่น',
+          history: [
+            { id: 'h-9', date: isoDaysAgo(14), cost: 100, vendor: 'ร้านสะดวกซักหน้าซอย', note: 'อบแห้ง 30 นาที' }
+          ]
+        }
+      ];
+    }
+
+    // State
+    let state = {
+      tab: 'home',
+      categoryFilter: 'all',
+      statusFilter: 'all',
+      search: '',
+      items: loadItems(),
+    };
+    let spendChartInstance = null;
+    let pendingDeleteId = null;
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return createDefaultItems();
+    }
+
+    function saveItems() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+      } catch (e) {}
+    }
+
+    // Calculations
+    function getItemMetrics(item) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const last = new Date(item.lastDone + 'T00:00:00');
+      const interval = Math.max(1, Number(item.intervalDays) || 30);
+      const due = new Date(last.getTime());
+      due.setDate(due.getDate() + interval);
+
+      const msPerDay = 86400000;
+      const daysElapsed = Math.floor((today - last) / msPerDay);
+      const daysLeft = Math.ceil((due - today) / msPerDay);
+      const pctRemaining = Math.max(0, Math.min(100, Math.round((daysLeft / interval) * 100)));
+
+      // Soon threshold: <= 20% left OR <= 14 days (for intervals >= 30)
+      const soonDays = interval >= 60 ? 21 : Math.max(5, Math.floor(interval * 0.2));
+      let status = 'ok';
+      if (daysLeft < 0) status = 'overdue';
+      else if (daysLeft <= soonDays) status = 'soon';
+
+      return {
+        dueDate: due,
+        dueIso: due.toISOString().split('T')[0],
+        daysElapsed,
+        daysLeft,
+        pctRemaining,
+        status,
+      };
+    }
+
+    function formatThaiDate(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso + 'T00:00:00');
+      return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+    }
+
+    function formatBaht(n) {
+      return '฿' + (Number(n) || 0).toLocaleString('th-TH');
+    }
+
+    function intervalLabel(days) {
+      const d = Number(days) || 0;
+      if (d % 365 === 0) return `${d / 365} ปี`;
+      if (d % 30 === 0) return `${d / 30} เดือน`;
+      return `${d} วัน`;
+    }
+
+    function statusMeta(status) {
+      if (status === 'overdue') {
+        return { label: 'เลยกำหนด', badge: 'bg-rose-50 text-rose-700 border-rose-200', bar: 'bg-rose-500', text: 'text-rose-600' };
+      }
+      if (status === 'soon') {
+        return { label: 'ใกล้ถึงรอบ', badge: 'bg-amber-50 text-amber-700 border-amber-200', bar: 'bg-amber-500', text: 'text-amber-600' };
+      }
+      return { label: 'ปกติ', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', bar: 'bg-emerald-500', text: 'text-emerald-600' };
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100', '-translate-y-1');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100', '-translate-y-1');
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      if (!document.querySelector('.modal-backdrop:not(.hidden)')) {
+        document.body.classList.remove('overflow-hidden');
+      }
+      if (id === 'detailModal') pendingDeleteId = null;
+    }
+
+    // Rendering
+    function renderAll() {
+      updateNavStyles();
+      renderKPIs();
+      renderCategoryFilters();
+      renderStatusPills();
+      renderHomeList();
+      renderAssetsView();
+      renderInsightsView();
+      lucide.createIcons();
+    }
+
+    function updateNavStyles() {
+      ['home', 'assets', 'insights'].forEach(t => {
+        const el = document.getElementById(`view-${t}`);
+        if (el) el.classList.toggle('hidden', state.tab !== t);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.tab;
+        btn.className = `nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5 ${
+          active ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-800'
+        }`;
+      });
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.tab;
+        btn.className = `mobile-nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+          active ? 'text-stone-900 font-semibold' : 'text-stone-400'
+        }`;
+      });
+    }
+
+    function computeYearSpend() {
+      const year = new Date().getFullYear();
+      let sum = 0;
+      let count = 0;
+      state.items.forEach(item => {
+        (item.history || []).forEach(h => {
+          const y = Number((h.date || '').slice(0, 4));
+          if (y === year) {
+            sum += Number(h.cost) || 0;
+            count++;
+          }
+        });
+      });
+      return { sum, count };
+    }
+
+    function renderKPIs() {
+      let overdue = 0, soon = 0, ok = 0;
+      state.items.forEach(item => {
+        const m = getItemMetrics(item);
+        if (m.status === 'overdue') overdue++;
+        else if (m.status === 'soon') soon++;
+        else ok++;
+      });
+      const { sum: yearSpend } = computeYearSpend();
+
+      const kpiHtml = `
+        <button data-kpi="overdue" class="kpi-card text-left bg-white rounded-2xl p-4 border ${overdue > 0 ? 'border-rose-200' : 'border-stone-200/80'} shadow-card hover:shadow-md transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-stone-500">เลยกำหนด</span>
+            <span class="w-2.5 h-2.5 rounded-full ${overdue > 0 ? 'bg-rose-500 animate-pulse' : 'bg-stone-200'}"></span>
+          </div>
+          <p class="text-2xl font-bold mt-1 ${overdue > 0 ? 'text-rose-600' : 'text-stone-800'}">${overdue}</p>
+        </button>
+        <button data-kpi="soon" class="kpi-card text-left bg-white rounded-2xl p-4 border ${soon > 0 ? 'border-amber-200' : 'border-stone-200/80'} shadow-card hover:shadow-md transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-stone-500">ใกล้ถึงรอบ</span>
+            <span class="w-2.5 h-2.5 rounded-full ${soon > 0 ? 'bg-amber-500' : 'bg-stone-200'}"></span>
+          </div>
+          <p class="text-2xl font-bold mt-1 ${soon > 0 ? 'text-amber-600' : 'text-stone-800'}">${soon}</p>
+        </button>
+        <button data-kpi="ok" class="kpi-card text-left bg-white rounded-2xl p-4 border border-stone-200/80 shadow-card hover:shadow-md transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-stone-500">ปกติ</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          </div>
+          <p class="text-2xl font-bold mt-1 text-emerald-600">${ok}</p>
+        </button>
+        <button data-kpi="insights" class="kpi-card text-left bg-white rounded-2xl p-4 border border-stone-200/80 shadow-card hover:shadow-md transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-stone-500">ยอดปีนี้</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-stone-400"></i>
+          </div>
+          <p class="text-xl sm:text-2xl font-bold mt-1 text-stone-900">${formatBaht(yearSpend)}</p>
+        </button>
+      `;
+      const grid = document.getElementById('kpiGrid');
+      grid.innerHTML = kpiHtml;
+      grid.querySelectorAll('.kpi-card').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.kpi;
+          if (target === 'insights') {
+            state.tab = 'insights';
+          } else {
+            state.statusFilter = state.statusFilter === target ? 'all' : target;
+          }
+          renderAll();
+        });
+      });
+
+      const banner = document.getElementById('urgentBanner');
+      if (overdue > 0 && state.statusFilter !== 'overdue') {
+        banner.classList.remove('hidden');
+        document.getElementById('urgentBannerTitle').textContent = `มี ${overdue} รายการที่เลยกำหนดแล้ว`;
+        const firstOverdue = state.items.find(i => getItemMetrics(i).status === 'overdue');
+        document.getElementById('urgentBannerSub').textContent = firstOverdue
+          ? `เช่น "${firstOverdue.name}" — กดทำเสร็จแล้วเพื่อรีเซ็ตรอบใหม่`
+          : 'กด "ทำเสร็จแล้ว" เพื่อรีเซ็ตเวลาใหม่';
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderCategoryFilters() {
+      const bar = document.getElementById('categoryFilterBar');
+      bar.innerHTML = Object.entries(CATEGORIES).map(([key, cat]) => {
+        const active = state.categoryFilter === key;
+        return `<button data-cat="${key}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-medium transition-all border ${
+          active
+            ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
+            : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+        }">${cat.emoji} ${cat.label}</button>`;
+      }).join('');
+      bar.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          state.categoryFilter = b.dataset.cat;
+          renderAll();
+        });
+      });
+    }
+
+    function renderStatusPills() {
+      document.querySelectorAll('.status-pill').forEach(p => {
+        const active = state.statusFilter === p.dataset.status;
+        p.className = `status-pill px-2.5 py-1 rounded-full border text-xs font-medium transition-colors ${
+          active ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-200 hover:bg-stone-50'
+        }`;
+      });
+    }
+
+    function renderHomeList() {
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.items
+        .map(item => ({ item, m: getItemMetrics(item) }))
+        .filter(({ item, m }) => {
+          if (state.categoryFilter !== 'all' && item.category !== state.categoryFilter) return false;
+          if (state.statusFilter !== 'all' && m.status !== state.statusFilter) return false;
+          if (q) {
+            const hay = `${item.name} ${item.vendor || ''} ${item.spec || ''} ${CATEGORIES[item.category]?.label || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => a.m.daysLeft - b.m.daysLeft);
+
+      const grid = document.getElementById('itemsGrid');
+      const empty = document.getElementById('emptyState');
+      document.getElementById('itemCountLabel').textContent = `แสดง ${filtered.length} จาก ${state.items.length} รายการ`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = filtered.map(({ item, m }) => {
+        const sm = statusMeta(m.status);
+        const daysText = m.daysLeft < 0
+          ? `เลยกำหนด ${Math.abs(m.daysLeft)} วัน`
+          : m.daysLeft === 0
+            ? 'ครบกำหนดวันนี้'
+            : `อีก ${m.daysLeft} วัน`;
+        const barWidth = m.status === 'overdue' ? 100 : Math.max(6, m.pctRemaining);
+        const cat = CATEGORIES[item.category] || CATEGORIES.home;
+
+        return `
+          <article class="bg-white rounded-2xl border border-stone-200/80 shadow-card hover:shadow-md transition-all p-4 sm:p-5 flex flex-col gap-3.5">
+            <div class="flex items-start justify-between gap-3">
+              <button data-detail="${item.id}" class="flex items-start gap-3 text-left min-w-0 flex-1 group">
+                <div class="w-11 h-11 rounded-2xl bg-stone-100 flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition-transform">
+                  ${escapeHtml(item.emoji)}
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-sm sm:text-base font-bold text-stone-900 truncate group-hover:text-stone-700">${escapeHtml(item.name)}</h3>
+                  <p class="text-xs text-stone-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                    <span>${cat.label}</span>
+                    <span class="text-stone-300">•</span>
+                    <span>ทุก ${intervalLabel(item.intervalDays)}</span>
+                  </p>
+                </div>
+              </button>
+              <span class="shrink-0 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${sm.badge}">
+                ${sm.label}
+              </span>
+            </div>
+
+            <!-- Visual Health Bar -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold ${sm.text}">${daysText}</span>
+                <span class="text-stone-400">ครบกำหนด ${formatThaiDate(m.dueIso)}</span>
+              </div>
+              <div class="w-full h-2.5 bg-stone-100 rounded-full overflow-hidden">
+                <div class="h-full ${sm.bar} rounded-full transition-all duration-500" style="width: ${barWidth}%"></div>
+              </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-100">
+              <div class="text-[11px] text-stone-500 truncate min-w-0">
+                ${item.vendor
+                  ? `<span class="inline-flex items-center gap-1"><i data-lucide="store" class="w-3.5 h-3.5 text-stone-400"></i> ${escapeHtml(item.vendor)}</span>`
+                  : `<span>ล่าสุด ${formatThaiDate(item.lastDone)}</span>`
+                }
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button data-detail="${item.id}" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-stone-600 hover:bg-stone-100 transition-colors">
+                  ประวัติ
+                </button>
+                <button data-done="${item.id}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-stone-900 text-white hover:bg-emerald-600 active:scale-[0.97] transition-all inline-flex items-center gap-1">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i> ทำแล้ว
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-done]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openDoneModal(btn.dataset.done);
+        });
+      });
+      grid.querySelectorAll('[data-detail]').forEach(btn => {
+        btn.addEventListener('click', () => openDetailModal(btn.dataset.detail));
+      });
+    }
+
+    function renderAssetsView() {
+      const container = document.getElementById('assetsByCategory');
+      const catKeys = ['home', 'car', 'health', 'pet', 'docs'];
+
+      container.innerHTML = catKeys.map(key => {
+        const cat = CATEGORIES[key];
+        const list = state.items.filter(i => i.category === key);
+        return `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-sm font-bold text-stone-800 flex items-center gap-2">
+                <span>${cat.emoji}</span> ${cat.label}
+                <span class="px-2 py-0.5 rounded-full bg-stone-200/80 text-stone-600 text-[11px] font-semibold">${list.length}</span>
+              </h3>
+              <button data-add-cat="${key}" class="text-xs font-medium text-stone-500 hover:text-stone-900 inline-flex items-center gap-1">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มในหมวดนี้
+              </button>
+            </div>
+            ${list.length === 0
+              ? `<div class="bg-white/60 border border-dashed border-stone-200 rounded-2xl p-4 text-xs text-stone-400">ยังไม่มีรายการในหมวดนี้</div>`
+              : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  ${list.map(item => {
+                    const m = getItemMetrics(item);
+                    const sm = statusMeta(m.status);
+                    return `
+                      <button data-detail="${item.id}" class="text-left bg-white rounded-2xl p-3.5 border border-stone-200/80 shadow-card hover:border-stone-300 transition-all flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center text-lg shrink-0">${escapeHtml(item.emoji)}</div>
+                        <div class="min-w-0 flex-1">
+                          <p class="text-sm font-semibold text-stone-900 truncate">${escapeHtml(item.name)}</p>
+                          <p class="text-[11px] text-stone-500 mt-0.5">ทุก ${intervalLabel(item.intervalDays)} • <span class="${sm.text} font-medium">${m.daysLeft < 0 ? `เลย ${Math.abs(m.daysLeft)} วัน` : `อีก ${m.daysLeft} วัน`}</span></p>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-stone-300 shrink-0"></i>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-detail]').forEach(btn => {
+        btn.addEventListener('click', () => openDetailModal(btn.dataset.detail));
+      });
+      container.querySelectorAll('[data-add-cat]').forEach(btn => {
+        btn.addEventListener('click', () => openItemForm(null, btn.dataset.addCat));
+      });
+    }
+
+    function renderInsightsView() {
+      // Upcoming 60 days budget
+      const upcoming = state.items
+        .map(item => ({ item, m: getItemMetrics(item) }))
+        .filter(({ m }) => m.daysLeft <= 60)
+        .sort((a, b) => a.m.daysLeft - b.m.daysLeft);
+
+      const estSum = upcoming.reduce((acc, { item }) => acc + (Number(item.estCost) || 0), 0);
+      document.getElementById('upcomingBudgetValue').textContent = formatBaht(estSum);
+      document.getElementById('upcomingBudgetCount').textContent = `${upcoming.length} รายการภายใน 60 วันข้างหน้า`;
+
+      const { sum: yearSpend, count: yearCount } = computeYearSpend();
+      document.getElementById('totalYearSpendValue').textContent = formatBaht(yearSpend);
+      document.getElementById('totalYearLogCount').textContent = `${yearCount} ครั้งที่บันทึกในปีนี้`;
+
+      const totalItems = state.items.length || 1;
+      const healthyCount = state.items.filter(i => getItemMetrics(i).status !== 'overdue').length;
+      const healthPct = Math.round((healthyCount / totalItems) * 100);
+      document.getElementById('overallHealthScore').textContent = `${healthPct}%`;
+      document.getElementById('overallHealthScore').className = `text-2xl font-bold mt-1.5 ${healthPct >= 80 ? 'text-emerald-600' : healthPct >= 50 ? 'text-amber-600' : 'text-rose-600'}`;
+      document.getElementById('overallHealthBar').style.width = `${healthPct}%`;
+      document.getElementById('overallHealthBar').className = `h-full rounded-full transition-all duration-500 ${healthPct >= 80 ? 'bg-emerald-500' : healthPct >= 50 ? 'bg-amber-500' : 'bg-rose-500'}`;
+
+      // Upcoming list
+      const upcomingEl = document.getElementById('upcomingList');
+      if (upcoming.length === 0) {
+        upcomingEl.innerHTML = `<p class="text-xs text-stone-400 py-8 text-center">ยังไม่มีรายการที่ถึงรอบใน 60 วันนี้ 🎉</p>`;
+      } else {
+        upcomingEl.innerHTML = upcoming.map(({ item, m }) => {
+          const sm = statusMeta(m.status);
+          return `
+            <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-stone-50 border border-stone-100">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-lg">${escapeHtml(item.emoji)}</span>
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-stone-800 truncate">${escapeHtml(item.name)}</p>
+                  <p class="text-[11px] ${sm.text} font-medium">${m.daysLeft < 0 ? `เลยกำหนด ${Math.abs(m.daysLeft)} วัน` : `อีก ${m.daysLeft} วัน (${formatThaiDate(m.dueIso)})`}</p>
+                </div>
+              </div>
+              <span class="text-xs font-semibold text-stone-700 shrink-0">${item.estCost ? formatBaht(item.estCost) : 'ฟรี'}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Spend by category chart
+      const catTotals = {};
+      state.items.forEach(item => {
+        const spent = (item.history || []).reduce((a, h) => a + (Number(h.cost) || 0), 0);
+        if (spent > 0) catTotals[item.category] = (catTotals[item.category] || 0) + spent;
+      });
+      const labels = Object.keys(catTotals).map(k => CATEGORIES[k]?.label || k);
+      const values = Object.values(catTotals);
+      const colors = Object.keys(catTotals).map(k => CATEGORIES[k]?.color || '#78716C');
+
+      const canvas = document.getElementById('spendChart');
+      const chartEmpty = document.getElementById('chartEmptyMsg');
+      if (spendChartInstance) spendChartInstance.destroy();
+
+      if (values.length === 0) {
+        canvas.classList.add('hidden');
+        chartEmpty.classList.remove('hidden');
+      } else {
+        canvas.classList.remove('hidden');
+        chartEmpty.classList.add('hidden');
+        spendChartInstance = new Chart(canvas, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{ data: values, backgroundColor: colors, borderWidth: 2, borderColor: '#FFFFFF' }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { boxWidth: 10, padding: 12, font: { family: "'Noto Sans Thai', Inter, sans-serif", size: 12 } }
+              },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => ` ${ctx.label}: ฿${Number(ctx.raw).toLocaleString('th-TH')}`
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // Recent logs
+      const allLogs = [];
+      state.items.forEach(item => {
+        (item.history || []).forEach(h => {
+          allLogs.push({ ...h, itemName: item.name, itemEmoji: item.emoji, itemId: item.id });
+        });
+      });
+      allLogs.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const logEl = document.getElementById('recentLogsList');
+      if (allLogs.length === 0) {
+        logEl.innerHTML = `<p class="text-xs text-stone-400 py-6 text-center">ยังไม่มีประวัติการทำ</p>`;
+      } else {
+        logEl.innerHTML = allLogs.slice(0, 12).map(l => `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-lg shrink-0">${escapeHtml(l.itemEmoji)}</span>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-stone-800 truncate">${escapeHtml(l.itemName)}</p>
+                <p class="text-xs text-stone-500 truncate">${formatThaiDate(l.date)}${l.vendor ? ` • ${escapeHtml(l.vendor)}` : ''}${l.note ? ` • ${escapeHtml(l.note)}` : ''}</p>
+              </div>
+            </div>
+            <span class="text-xs font-bold text-stone-800 shrink-0">${Number(l.cost) > 0 ? formatBaht(l.cost) : '-'}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // Modals logic
+    function openDoneModal(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+      document.getElementById('doneItemId').value = item.id;
+      document.getElementById('doneModalTitle').textContent = `${item.emoji} ${item.name}`;
+      document.getElementById('doneDate').value = todayIso();
+      document.getElementById('doneCost').value = item.estCost || '';
+      document.getElementById('doneVendor').value = item.vendor || '';
+      document.getElementById('doneNote').value = '';
+      openModal('doneModal');
+    }
+
+    function openItemForm(itemId = null, presetCategory = null) {
+      const form = document.getElementById('itemForm');
+      form.reset();
+      if (itemId) {
+        const item = state.items.find(i => i.id === itemId);
+        if (!item) return;
+        document.getElementById('itemFormTitle').textContent = 'แก้ไขรายการ';
+        document.getElementById('editItemId').value = item.id;
+        document.getElementById('formEmoji').value = item.emoji || '🛠️';
+        document.getElementById('formName').value = item.name;
+        document.getElementById('formCategory').value = item.category;
+        document.getElementById('formInterval').value = item.intervalDays;
+        document.getElementById('formLastDone').value = item.lastDone;
+        document.getElementById('formEstCost').value = item.estCost || '';
+        document.getElementById('formVendor').value = item.vendor || '';
+        document.getElementById('formPhone').value = item.phone || '';
+        document.getElementById('formSpec').value = item.spec || '';
+      } else {
+        document.getElementById('itemFormTitle').textContent = 'เพิ่มรายการใหม่';
+        document.getElementById('editItemId').value = '';
+        document.getElementById('formCategory').value = presetCategory || 'home';
+        document.getElementById('formInterval').value = 180;
+        document.getElementById('formLastDone').value = todayIso();
+      }
+      openModal('itemFormModal');
+    }
+
+    function openDetailModal(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+      const m = getItemMetrics(item);
+      const sm = statusMeta(m.status);
+      const cat = CATEGORIES[item.category] || CATEGORIES.home;
+      const totalSpent = (item.history || []).reduce((a, h) => a + (Number(h.cost) || 0), 0);
+
+      document.getElementById('detailHeader').innerHTML = `
+        <div class="flex items-start gap-3 min-w-0">
+          <div class="w-12 h-12 rounded-2xl bg-stone-100 flex items-center justify-center text-2xl shrink-0">${escapeHtml(item.emoji)}</div>
+          <div class="min-w-0">
+            <h3 class="text-base font-bold text-stone-900">${escapeHtml(item.name)}</h3>
+            <p class="text-xs text-stone-500 mt-0.5">${cat.label} • ทุก ${intervalLabel(item.intervalDays)}</p>
+          </div>
+        </div>
+        <button data-close="detailModal" class="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700 shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      `;
+
+      const historyRows = (item.history || []).length === 0
+        ? `<p class="text-xs text-stone-400 py-3">ยังไม่มีประวัติการทำ</p>`
+        : [...item.history].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(h => `
+            <div class="py-2.5 flex items-start justify-between gap-2 border-b border-stone-100 last:border-0">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-stone-800">${formatThaiDate(h.date)} ${h.vendor ? `• ${escapeHtml(h.vendor)}` : ''}</p>
+                ${h.note ? `<p class="text-[11px] text-stone-500 mt-0.5">${escapeHtml(h.note)}</p>` : ''}
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-semibold text-stone-700">${Number(h.cost) > 0 ? formatBaht(h.cost) : '-'}</span>
+                <button data-del-log="${h.id}" title="ลบประวัติ" class="text-stone-300 hover:text-rose-500">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `).join('');
+
+      document.getElementById('detailBody').innerHTML = `
+        <div class="bg-stone-50 rounded-2xl p-4 space-y-2.5 border border-stone-100">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full border text-xs font-semibold ${sm.badge}">${sm.label}</span>
+            <span class="text-sm font-bold ${sm.text}">${m.daysLeft < 0 ? `เลยกำหนด ${Math.abs(m.daysLeft)} วัน` : `อีก ${m.daysLeft} วัน`}</span>
+          </div>
+          <div class="w-full h-2.5 bg-stone-200/70 rounded-full overflow-hidden">
+            <div class="h-full ${sm.bar} rounded-full" style="width:${m.status === 'overdue' ? 100 : Math.max(6, m.pctRemaining)}%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-stone-500">
+            <span>ทำล่าสุด: ${formatThaiDate(item.lastDone)}</span>
+            <span>ครบกำหนด: ${formatThaiDate(m.dueIso)}</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl border border-stone-100 bg-white">
+            <p class="text-stone-400">งบต่อรอบ (ประมาณ)</p>
+            <p class="font-bold text-stone-800 text-sm mt-0.5">${item.estCost ? formatBaht(item.estCost) : 'ไม่เสียค่าใช้จ่าย'}</p>
+          </div>
+          <div class="p-3 rounded-xl border border-stone-100 bg-white">
+            <p class="text-stone-400">ยอดรวมที่เคยจ่าย</p>
+            <p class="font-bold text-stone-800 text-sm mt-0.5">${formatBaht(totalSpent)}</p>
+          </div>
+        </div>
+
+        ${(item.vendor || item.phone || item.spec) ? `
+          <div class="space-y-2 text-xs bg-amber-50/50 border border-amber-100 rounded-2xl p-3.5">
+            ${item.vendor ? `<p class="text-stone-700"><span class="text-stone-400">ร้าน/ช่าง:</span> <strong>${escapeHtml(item.vendor)}</strong>${item.phone ? ` • <a href="tel:${escapeHtml(item.phone)}" class="text-blue-600 underline">${escapeHtml(item.phone)}</a>` : ''}</p>` : ''}
+            ${item.spec ? `<p class="text-stone-700"><span class="text-stone-400">อะไหล่/โน้ต:</span> ${escapeHtml(item.spec)}</p>` : ''}
+          </div>
+        ` : ''}
+
+        <div>
+          <h4 class="text-xs font-bold text-stone-700 mb-1.5">ประวัติการทำ (${(item.history || []).length} ครั้ง)</h4>
+          <div>${historyRows}</div>
+        </div>
+      `;
+
+      const isConfirming = pendingDeleteId === item.id;
+      document.getElementById('detailFooter').innerHTML = `
+        <button id="deleteItemBtn" class="px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${isConfirming ? 'bg-rose-600 text-white' : 'text-rose-600 hover:bg-rose-50'}">
+          ${isConfirming ? 'กดอีกครั้งเพื่อลบ' : 'ลบรายการ'}
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="editItemBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-stone-200 text-stone-700 hover:bg-stone-100">
+            แก้ไข
+          </button>
+          <button id="detailDoneBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">
+            ทำเสร็จแล้ว
+          </button>
+        </div>
+      `;
+
+      document.querySelector('#detailHeader [data-close]').addEventListener('click', () => closeModal('detailModal'));
+      document.getElementById('editItemBtn').addEventListener('click', () => {
+        closeModal('detailModal');
+        openItemForm(item.id);
+      });
+      document.getElementById('detailDoneBtn').addEventListener('click', () => {
+        closeModal('detailModal');
+        openDoneModal(item.id);
+      });
+      document.getElementById('deleteItemBtn').addEventListener('click', () => {
+        if (pendingDeleteId !== item.id) {
+          pendingDeleteId = item.id;
+          openDetailModal(item.id);
+          return;
+        }
+        state.items = state.items.filter(i => i.id !== item.id);
+        pendingDeleteId = null;
+        saveItems();
+        closeModal('detailModal');
+        renderAll();
+        showToast('ลบรายการเรียบร้อย');
+      });
+      document.querySelectorAll('#detailBody [data-del-log]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          item.history = (item.history || []).filter(h => h.id !== btn.dataset.delLog);
+          saveItems();
+          openDetailModal(item.id);
+          renderInsightsView();
+          renderKPIs();
+          showToast('ลบประวัติแล้ว');
+        });
+      });
+
+      openModal('detailModal');
+    }
+
+    function openPresetModal() {
+      const existingNames = new Set(state.items.map(i => i.name.trim()));
+      const listEl = document.getElementById('presetList');
+      listEl.innerHTML = PRESET_TEMPLATES.map((tpl, idx) => {
+        const added = existingNames.has(tpl.name);
+        return `
+          <button data-preset-idx="${idx}" ${added ? 'disabled' : ''} class="text-left p-3.5 rounded-2xl border transition-all flex items-center gap-3 ${
+            added ? 'bg-stone-50 border-stone-100 opacity-60 cursor-default' : 'bg-white border-stone-200 hover:border-stone-400 hover:shadow-sm'
+          }">
+            <div class="w-10 h-10 rounded-xl bg-stone-100 flex items-center justify-center text-xl shrink-0">${tpl.emoji}</div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold text-stone-900 truncate">${tpl.name}</p>
+              <p class="text-[11px] text-stone-500">ทุก ${intervalLabel(tpl.intervalDays)} • ${tpl.estCost ? formatBaht(tpl.estCost) : 'ฟรี'}</p>
+            </div>
+            <span class="text-xs font-semibold shrink-0 ${added ? 'text-emerald-600' : 'text-stone-700'}">${added ? 'เพิ่มแล้ว' : '+ เพิ่ม'}</span>
+          </button>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-preset-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tpl = PRESET_TEMPLATES[Number(btn.dataset.presetIdx)];
+          state.items.push({
+            id: 'item-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+            emoji: tpl.emoji,
+            name: tpl.name,
+            category: tpl.category,
+            intervalDays: tpl.intervalDays,
+            lastDone: todayIso(),
+            estCost: tpl.estCost,
+            vendor: '',
+            phone: '',
+            spec: tpl.spec,
+            history: []
+          });
+          saveItems();
+          renderAll();
+          openPresetModal();
+          showToast(`เพิ่ม "${tpl.name}" แล้ว`);
+        });
+      });
+
+      openModal('presetModal');
+    }
+
+    // Event Bindings
+    function init() {
+      // Tabs
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tab = btn.dataset.tab;
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      // Buttons
+      document.getElementById('openAddBtn').addEventListener('click', () => openItemForm());
+      document.getElementById('openPresetBtn').addEventListener('click', openPresetModal);
+      document.getElementById('openPresetBtn2').addEventListener('click', openPresetModal);
+      document.getElementById('filterOverdueBtn').addEventListener('click', () => {
+        state.statusFilter = 'overdue';
+        renderAll();
+      });
+
+      // Status pills
+      document.querySelectorAll('.status-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.statusFilter = btn.dataset.status;
+          renderAll();
+        });
+      });
+
+      // Search
+      const searchInput = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('clearSearchBtn');
+      searchInput.addEventListener('input', (e) => {
+        state.search = e.target.value;
+        clearBtn.classList.toggle('hidden', !state.search);
+        renderHomeList();
+        lucide.createIcons();
+      });
+      clearBtn.addEventListener('click', () => {
+        state.search = '';
+        searchInput.value = '';
+        clearBtn.classList.add('hidden');
+        renderHomeList();
+        lucide.createIcons();
+      });
+      document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+        state.search = '';
+        state.categoryFilter = 'all';
+        state.statusFilter = 'all';
+        searchInput.value = '';
+        clearBtn.classList.add('hidden');
+        renderAll();
+      });
+
+      // Reset demo data
+      document.getElementById('resetDemoDataBtn').addEventListener('click', () => {
+        state.items = createDefaultItems();
+        saveItems();
+        renderAll();
+        showToast('รีเซ็ตข้อมูลตัวอย่างแล้ว');
+      });
+
+      // Modal close buttons & backdrop click
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeModal(backdrop.id);
+        });
+      });
+
+      // Interval chips
+      document.querySelectorAll('.interval-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          document.getElementById('formInterval').value = chip.dataset.days;
+        });
+      });
+
+      // Done Form Submit
+      document.getElementById('doneForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('doneItemId').value;
+        const item = state.items.find(i => i.id === id);
+        if (!item) return;
+        const date = document.getElementById('doneDate').value || todayIso();
+        const cost = Number(document.getElementById('doneCost').value) || 0;
+        const vendor = document.getElementById('doneVendor').value.trim();
+        const note = document.getElementById('doneNote').value.trim();
+
+        item.lastDone = date;
+        if (vendor) item.vendor = vendor;
+        if (!item.history) item.history = [];
+        item.history.unshift({
+          id: 'log-' + Date.now(),
+          date, cost, vendor, note
+        });
+
+        saveItems();
+        closeModal('doneModal');
+        renderAll();
+        showToast(`รีเซ็ตรอบ "${item.name}" แล้ว!`);
+      });
+
+      // Add/Edit Item Form Submit
+      document.getElementById('itemForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('editItemId').value;
+        const payload = {
+          emoji: document.getElementById('formEmoji').value,
+          name: document.getElementById('formName').value.trim(),
+          category: document.getElementById('formCategory').value,
+          intervalDays: Math.max(1, Number(document.getElementById('formInterval').value) || 30),
+          lastDone: document.getElementById('formLastDone').value || todayIso(),
+          estCost: Number(document.getElementById('formEstCost').value) || 0,
+          vendor: document.getElementById('formVendor').value.trim(),
+          phone: document.getElementById('formPhone').value.trim(),
+          spec: document.getElementById('formSpec').value.trim(),
+        };
+        if (!payload.name) return;
+
+        if (editId) {
+          const idx = state.items.findIndex(i => i.id === editId);
+          if (idx >= 0) state.items[idx] = { ...state.items[idx], ...payload };
+          showToast('อัปเดตรายการแล้ว');
+        } else {
+          state.items.push({ id: 'item-' + Date.now(), ...payload, history: [] });
+          showToast(`เพิ่ม "${payload.name}" แล้ว`);
+        }
+
+        saveItems();
+        closeModal('itemFormModal');
+        renderAll();
+      });
+
+      renderAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
